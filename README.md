@@ -57,6 +57,7 @@ Actualizar los scripts mas adelante: `C:\Terminus\operador\Actualizar-Operador.p
 | `Habilitar-Acceso.ps1` | Tras instalar un cliente: activa su acceso SSH en Azure (una vez por equipo). |
 | `Configurar-mRemoteNG.ps1` | Crea las herramientas externas Terminus-Abrir / Terminus-Cerrar. |
 | `Actualizar-Operador.ps1` | Baja la ultima version de los scripts (no toca configuracion ni clave). |
+| `Copia-Clientes.ps1` | Copia un fichero a todos los clientes o a varios, desde el Bastion. Test previo obligatorio y aprobacion en Azure antes de la copia real (ver cabecera del script). |
 | `Comun.ps1` | Configuracion comun; lee `Operador.config.local.ps1`. |
 
 ## Diagnostico
