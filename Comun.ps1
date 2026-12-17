@@ -22,6 +22,12 @@
 =====================================================================
 #>
 
+# Recien instalado Azure CLI, las consolas ya abiertas (y sus pestanas) tienen
+# el PATH antiguo y no encuentran "az": se relee del registro.
+if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
+    $env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")
+}
+
 $Op = @{
     ResourceGroup  = "rg-acceso-clientes"
     SubscriptionId = ""
