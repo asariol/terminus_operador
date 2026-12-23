@@ -12,7 +12,7 @@
  Que hace:
    1. Comprueba la sesion de Azure (si no hay, hace az login).
    2. Busca el equipo por nombre o etiquetas Cliente / Codigo.
-   3. Elige un puerto local libre (desde 33400).
+   3. Elige un puerto local libre (desde 33000; el 33500-49151 es de los clientes del catalogo).
    4. Abre el tunel con Tunnel-Open.ps1 (mismo comportamiento que desde mRemoteNG).
    5. Abre mstsc y, al cerrarlo, cierra el tunel.
 =====================================================================
@@ -20,7 +20,7 @@
 
 param(
     [string]$Cliente,
-    [int]   $PortInicial = 33400
+    [int]   $PortInicial = 33000
 )
 
 $ErrorActionPreference = "Stop"
@@ -66,6 +66,7 @@ Write-Host "Equipo: $nombre" -ForegroundColor Green
 # ------------------------------------------------------------------
 $port = $PortInicial
 while (Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue) { $port++ }
+if ($port -ge $Op.PuertoMinimo -and $PortInicial -lt $Op.PuertoMinimo) { throw "No hay puertos libres por debajo de $($Op.PuertoMinimo) (reservados al catalogo)." }
 
 # ------------------------------------------------------------------
 # BLOQUE 5 - Tunel (el mismo script que usa mRemoteNG)

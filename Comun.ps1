@@ -10,6 +10,7 @@
        SubscriptionId = "<guid>"
        Tenant         = "<dominio o guid del tenant>"
        UsuarioDefecto = "<usuario del tunel si el equipo no tiene etiqueta>"
+       KeyVault       = "<nombre del Key Vault con el catalogo de clientes>"
        ClavePrivada   = @"
    -----BEGIN OPENSSH PRIVATE KEY-----
    ...
@@ -33,6 +34,9 @@ $Op = @{
     SubscriptionId = ""
     Tenant         = ""
     UsuarioDefecto = ""
+    KeyVault       = ""      # catalogo de clientes (Sincronizar-mRemote / Anadir-Cliente)
+    PuertoMinimo   = 33500   # rango de puertos locales de los clientes del catalogo
+    PuertoMaximo   = 49151   # (por encima empieza el rango dinamico de Windows)
     Clave          = Join-Path $PSScriptRoot "terminus_ed25519"
 }
 

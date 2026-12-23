@@ -3,9 +3,11 @@
  Iniciar-Dia.ps1  -  Inicio del dia: login y tuneles abiertos a la vez
 =====================================================================
  1. Inicia sesion en Azure (MFA) si hace falta.
- 2. Lee de mRemoteNG las conexiones que usan Terminus-Abrir.
- 3. Pregunta cuales abrir (la primera vez, o si no se quieren las de ayer).
- 4. Abre todos esos tuneles EN PARALELO y muestra como van.
+ 2. Sincroniza la carpeta TERMINUS de mRemoteNG con el catalogo de clientes
+    (Key Vault). No toca nada mas del fichero. Ver Sincronizar-mRemote.ps1.
+ 3. Lee de mRemoteNG las conexiones que usan Terminus-Abrir.
+ 4. Pregunta cuales abrir (la primera vez, o si no se quieren las de ayer).
+ 5. Abre todos esos tuneles EN PARALELO y muestra como van.
 
  Despues, al abrir las conexiones en mRemoteNG, el tunel ya esta y
  conecta al momento. Al cerrar una pestana se cierra su tunel, como siempre.
@@ -38,6 +40,12 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { Write-Host "No hay sesion. Cancelado." -ForegroundColor Red; Read-Host "Intro para salir"; exit 1 }
 }
 Write-Host "Sesion: $(az account show --query user.name -o tsv)" -ForegroundColor Green
+
+# ------------------------------------------------------------------
+# BLOQUE 1b - Carpeta TERMINUS de mRemoteNG al dia (si falla, se sigue con lo que haya)
+# ------------------------------------------------------------------
+Write-Host "Sincronizando clientes con mRemoteNG..." -ForegroundColor Cyan
+& (Join-Path $PSScriptRoot "Sincronizar-mRemote.ps1") -Ruta $Conexiones
 
 # ------------------------------------------------------------------
 # BLOQUE 2 - Conexiones Terminus de mRemoteNG

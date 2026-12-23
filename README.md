@@ -37,13 +37,13 @@ Actualizar los scripts mas adelante: `C:\Terminus\operador\Actualizar-Operador.p
 
 ## Uso diario
 
-- Cada manana: acceso directo **Terminus - Iniciar dia** (login + tuneles abiertos a la vez), o `az login --tenant <tenant>`.
-- En mRemoteNG, cada conexion de cliente:
-  - **Host**: `127.0.0.1`
-  - **Puerto**: el del cliente (uno distinto por cliente)
-  - **Campo de usuario**: nombre del equipo en Azure (ej. `C001-GestoriaPerez-SRV1`)
-  - **Herramienta externa antes**: `Terminus-Abrir` / **despues**: `Terminus-Cerrar`
-  - Usuario y contrasena RDP: los del servidor, como siempre.
+- Cada manana: acceso directo **Terminus - Iniciar dia** (login + carpeta TERMINUS de mRemoteNG al dia + tuneles abiertos a la vez), o `az login --tenant <tenant>`.
+- Los clientes salen solos en mRemoteNG, en la carpeta **TERMINUS**, con su usuario y contrasena. No hay que configurar nada a mano.
+  - Cada "Iniciar dia" borra y recrea esa carpeta con el catalogo de clientes (Azure Key Vault). **No guardes nada propio dentro de TERMINUS**: se pierde. Tus otras carpetas, conexiones y contrasenas no se tocan nunca.
+  - Si mRemoteNG esta abierto al lanzar "Iniciar dia", la carpeta no se actualiza (avisa): cerrarlo y repetir.
+  - Se guarda una copia del fichero antes de cada cambio: `%APPDATA%\mRemoteNG\confCons.xml.terminus.bak`.
+- **Cliente nuevo**: `C:\Terminus\operador\Anadir-Cliente.ps1` (pregunta equipo, nombre de la conexion, usuario y contrasena; el puerto lo asigna solo). Poner tambien la contrasena en Odoo (respaldo).
+- Puertos: los clientes del catalogo usan 33500-49151; `Connect-Cliente.ps1` usa desde el 33000.
 - Sin mRemoteNG: `C:\Terminus\operador\Connect-Cliente.ps1` lista los equipos y conecta.
 
 ## Ficheros
@@ -52,7 +52,10 @@ Actualizar los scripts mas adelante: `C:\Terminus\operador\Actualizar-Operador.p
 |---|---|
 | `Preparar-Operador.ps1` | Instalacion del PC (se puede repetir). |
 | `Tunnel-Open.ps1` / `Tunnel-Close.ps1` | Abren y cierran el tunel (los llama mRemoteNG). |
-| `Iniciar-Dia.ps1` | Inicio del dia: login y los tuneles de los clientes elegidos abiertos a la vez (acceso directo en el escritorio). |
+| `Iniciar-Dia.ps1` | Inicio del dia: login, sincroniza la carpeta TERMINUS y abre a la vez los tuneles de los clientes elegidos (acceso directo en el escritorio). |
+| `Sincronizar-mRemote.ps1` | Catalogo de clientes (Key Vault) -> carpeta TERMINUS de mRemoteNG. `-Simular`, `-AutoTest`. |
+| `Anadir-Cliente.ps1` | Da de alta o actualiza un cliente en el catalogo. |
+| `MRemote-Lib.ps1` | Funciones (cifrado de mRemoteNG, fichero, Key Vault). No se ejecuta solo. |
 | `Connect-Cliente.ps1` | Tunel + RDP sin mRemoteNG. |
 | `Habilitar-Acceso.ps1` | Tras instalar un cliente: activa su acceso SSH en Azure (una vez por equipo). |
 | `Configurar-mRemoteNG.ps1` | Crea las herramientas externas Terminus-Abrir / Terminus-Cerrar. |
