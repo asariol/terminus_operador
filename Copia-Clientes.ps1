@@ -10,22 +10,26 @@
     Entra en cada servidor, deja un fichero de prueba en el destino y lo
     comprueba. NO copia el fichero real. Al acabar da un CODIGO.
 
- 2. COPIA REAL (solo con la aprobacion de Alvaro)
+ 2. COPIA REAL (solo con la aprobacion de un aprobador)
       .\Copia-Clientes.ps1 -Ejecutar
     - Solo va a los servidores que han pasado el test.
-    - Espera a que Alvaro escriba el codigo en Azure (cuenta Microsoft + MFA):
-      etiqueta "aprobado" del grupo de recursos rg-terminus-aprobaciones.
-      Los operadores solo pueden leerla.
+    - Espera a que un APROBADOR escriba el codigo en Azure (cuenta
+      Microsoft + MFA): etiqueta "aprobado" del grupo de recursos
+      rg-terminus-aprobaciones. Los operadores solo pueden leerla.
     - El codigo depende del fichero, el destino, los servidores y el test:
       si cambia cualquiera de ellos, la aprobacion no sirve.
+    - CUATRO OJOS: se mira en el Activity Log de Azure quien escribio la
+      etiqueta. Solo vale si es miembro del grupo Aprobadores-Copias y NO es
+      la misma cuenta que pide la copia. Si no, no se copia.
+    - Cada aprobacion vale para UNA copia (el test se consume al empezar).
     - Pide escribir COPIAR antes de empezar.
     - Si el fichero ya existe en un servidor, se guarda como .bak-<fecha>.
+    - Queda registrado quien pidio y quien aprobo: columna Aprobador de los
+      informes (copias\*.csv) y copias\aprobaciones.log.
 
- Preparacion (una vez, un administrador):
-   az group create -n rg-terminus-aprobaciones -l spaincentral
-   + rol Reader sobre ese grupo para Operadores-Acceso-Clientes
-   + rol Tag Contributor (o superior) sobre ese grupo para Alvaro
-   + en el Bastion, crear el fichero vacio C:\Terminus\bastion.txt
+ Preparacion (una vez, un administrador): admin\Preparar-Aprobaciones.ps1
+   (repositorio de administracion) y, en el Bastion, crear el fichero vacio
+   C:\Terminus\bastion.txt
 =====================================================================
 #>
 
@@ -37,8 +41,10 @@ param(
     [Parameter(ParameterSetName = "Test")][string[]]$Clientes,
     [Parameter(ParameterSetName = "Ejecutar", Mandatory)][switch]$Ejecutar,
     [string]$GrupoAprobaciones = "rg-terminus-aprobaciones",
+    [string]$GrupoAprobadores  = "Aprobadores-Copias",
     [string]$MarcaBastion      = "C:\Terminus\bastion.txt",
-    [int]   $EsperaMin         = 30
+    [int]   $EsperaMin         = 30,
+    [int]   $EsperaLogMin      = 8       # el Activity Log puede tardar unos minutos en reflejar la aprobacion
 )
 
 $ErrorActionPreference = "Continue"
@@ -124,7 +130,8 @@ Function Recorrer {
         if ($err) { Write-Host "FALLO  $err" -ForegroundColor Red }
         else      { Write-Host ("OK  {0} s" -f [int]((Get-Date) - $t0).TotalSeconds) -ForegroundColor Green }
         [pscustomobject]@{ Fecha = (Get-Date -Format s); Operador = $script:Cuenta; Tipo = $Tipo; Equipo = $e.Nombre
-                           Usuario = $e.Usuario; Fichero = $Nombre; Destino = $Dest; OK = (-not $err); Error = $err }
+                           Usuario = $e.Usuario; Fichero = $Nombre; Destino = $Dest; OK = (-not $err); Error = $err
+                           Aprobador = $script:Aprobador }
     }
     $csv = Join-Path $DirCopias ("{0}_{1}.csv" -f $Tipo, (Get-Date -Format yyyyMMdd_HHmmss))
     $res | Export-Csv $csv -NoTypeInformation -Encoding UTF8
@@ -132,11 +139,39 @@ Function Recorrer {
     return $res
 }
 
+# Quien ha escrito la etiqueta: ultimo cambio correcto en el grupo de aprobaciones desde el test.
+# Devuelve @{ Cuenta; Fecha } o $null si el Activity Log aun no lo muestra.
+Function Get-EscrituraEtiqueta {
+    param([datetime]$DesdeUtc)
+    $ev = @(az monitor activity-log list --subscription $Op.SubscriptionId --resource-group $GrupoAprobaciones `
+            --start-time $DesdeUtc.ToString("yyyy-MM-ddTHH:mm:ssZ") --status Succeeded `
+            --query "[].{c:caller, t:eventTimestamp, o:operationName.value}" -o json 2>$null | ConvertFrom-Json)
+    $ev = @($ev | Where-Object { $_.c -and $_.o -match 'tags|resourceGroups/write' } | Sort-Object { [datetime]$_.t } -Descending)
+    if ($ev.Count -eq 0) { return $null }
+    return [pscustomobject]@{ Cuenta = [string]$ev[0].c; Fecha = [datetime]$ev[0].t }
+}
+
+# Identificador (objectId) de una cuenta; vacio si no es un usuario.
+Function Get-IdUsuario {
+    param([string]$Cuenta)
+    return (az ad user show --id $Cuenta --query id -o tsv 2>$null | Out-String).Trim()
+}
+
+# Es miembro del grupo de aprobadores?
+Function Test-EsAprobador {
+    param([string]$Id)
+    if (-not $Id) { return $false }
+    $r = (az ad group member check --group $GrupoAprobadores --member-id $Id --query value -o tsv 2>$null | Out-String).Trim()
+    return ($r -eq "true")
+}
+
 # ------------------------------------------------------------------
 # BLOQUE 2 - Comprobaciones: Bastion, sesion, clave
 # ------------------------------------------------------------------
 if (-not (Test-Path $MarcaBastion)) { Parar "Este script solo se ejecuta en el Bastion." }
 if (-not (Test-Path $Op.Clave))     { Parar "No encuentro la clave de operador. Preparar este usuario con la linea 'Anadir operador'." }
+$script:Aprobador = ""     # se rellena en la copia real; vacio en los tests
+$script:IdPide    = ""     # objectId de quien pide (para la comparacion de cuatro ojos)
 $script:Cuenta = (az account show --subscription $Op.SubscriptionId --query user.name -o tsv 2>$null | Out-String).Trim()
 if (-not $script:Cuenta) { Parar "Sin sesion de Azure: az login --tenant $($Op.Tenant)" }
 New-Item -ItemType Directory -Path $DirCopias -Force | Out-Null
@@ -178,7 +213,7 @@ if ($PSCmdlet.ParameterSetName -eq "Test") {
     @{ Fichero = $f.FullName; Destino = $Destino; Equipos = $bien; Marca = $marca; Fecha = (Get-Date -Format s) } |
         ConvertTo-Json | Set-Content $Estado -Encoding UTF8
 
-    Write-Host "`n----- Envia esto a Alvaro -----" -ForegroundColor Cyan
+    Write-Host "`n----- Envia esto a un aprobador (Alvaro) -----" -ForegroundColor Cyan
     Write-Host "Terminus: peticion de copia a clientes"
     Write-Host "  Pide      : $($script:Cuenta)"
     Write-Host "  Fichero   : $($f.Name)  ($([Math]::Round($f.Length / 1MB, 2)) MB)"
@@ -187,6 +222,7 @@ if ($PSCmdlet.ParameterSetName -eq "Test") {
     Write-Host "  Servidores: $($bien.Count) (test correcto)"
     Write-Host "  Para aprobar: portal.azure.com > Grupos de recursos > $GrupoAprobaciones > Etiquetas"
     Write-Host "                nombre  aprobado   valor  $codigo"
+    Write-Host "                (con una cuenta del grupo $GrupoAprobadores que NO sea la de quien pide)"
     Write-Host "-------------------------------" -ForegroundColor Cyan
     Write-Host "`nCuando quieras hacer la copia real:  .\Copia-Clientes.ps1 -Ejecutar  (el test vale 24 h)"
     exit 0
@@ -204,16 +240,30 @@ $sha    = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
 $codigo = Get-Codigo $sha $f.Name $t.Destino @($t.Equipos) $t.Marca
 
 Write-Host "Copia de $($f.Name) a $(@($t.Equipos).Count) servidor(es), destino $($t.Destino)"
-Write-Host "Esperando la aprobacion de Alvaro. Codigo: $codigo  (Ctrl+C para salir; se puede volver luego)" -ForegroundColor Yellow
-$limite = (Get-Date).AddMinutes($EsperaMin)
+Write-Host "Esperando la aprobacion. Codigo: $codigo  (Ctrl+C para salir; se puede volver luego)" -ForegroundColor Yellow
+$script:IdPide = (az ad signed-in-user show --query id -o tsv 2>$null | Out-String).Trim()
+$limite    = (Get-Date).AddMinutes($EsperaMin)
+$desdeUtc  = ([datetime]$t.Fecha).ToUniversalTime().AddMinutes(-1)
+$limiteLog = $null
+$aviso     = ""
 while ($true) {
     $valor = (az group show --subscription $Op.SubscriptionId --name $GrupoAprobaciones --query "tags.aprobado" -o tsv 2>$null | Out-String).Trim()
     if ($LASTEXITCODE -ne 0) { Parar "No puedo leer $GrupoAprobaciones. Revisar la preparacion (cabecera del script)." }
-    if ($valor -eq $codigo) { break }
-    if ((Get-Date) -gt $limite) { Parar "Sin aprobacion tras $EsperaMin min. Vuelve a lanzar -Ejecutar cuando Alvaro haya aprobado." }
+    if ($valor -eq $codigo) {
+        # El codigo es correcto: ahora, QUIEN lo ha escrito (cuatro ojos).
+        if (-not $limiteLog) { $limiteLog = (Get-Date).AddMinutes($EsperaLogMin) }
+        $w = Get-EscrituraEtiqueta $desdeUtc
+        if (-not $w) { $motivo = "el registro de Azure aun no muestra quien ha aprobado (puede tardar unos minutos)" }
+        elseif (($w.Cuenta -ieq $script:Cuenta) -or ($script:IdPide -and $script:IdPide -eq (Get-IdUsuario $w.Cuenta))) { $motivo = "la aprobacion la ha escrito la misma cuenta que pide la copia ($($w.Cuenta)); hace falta otra persona" }
+        elseif (-not (Test-EsAprobador (Get-IdUsuario $w.Cuenta))) { $motivo = "$($w.Cuenta) no es miembro de $GrupoAprobadores" }
+        else { $script:Aprobador = $w.Cuenta; break }
+        if ($motivo -ne $aviso) { Write-Host "  Aprobacion pendiente de validar: $motivo" -ForegroundColor Yellow; $aviso = $motivo }
+        if ((Get-Date) -gt $limiteLog) { Parar "Aprobacion no valida: $motivo." }
+    }
+    if ((Get-Date) -gt $limite) { Parar "Sin aprobacion tras $EsperaMin min. Vuelve a lanzar -Ejecutar cuando un aprobador haya aprobado." }
     Start-Sleep -Seconds 10
 }
-Write-Host "Aprobado." -ForegroundColor Green
+Write-Host "Aprobado por $($script:Aprobador)." -ForegroundColor Green
 if ((Read-Host "Escribe COPIAR para enviar $($f.Name) a $(@($t.Equipos).Count) servidor(es)") -cne "COPIAR") { Write-Host "Cancelado. No se ha copiado nada."; exit 0 }
 
 $lista = @(az resource list --subscription $Op.SubscriptionId --resource-group $Op.ResourceGroup `
@@ -224,6 +274,9 @@ if ($lista.Count -ne @($t.Equipos).Count) { Parar "Algun servidor del test ya no
 
 # La aprobacion sirve para un solo uso: el test se consume antes de empezar.
 Remove-Item $Estado -Force -ErrorAction Stop
+("{0} | pide {1} | aprueba {2} | codigo {3} | {4} | sha256 {5} | destino {6} | {7} servidor(es)" -f
+    (Get-Date -Format s), $script:Cuenta, $script:Aprobador, $codigo, $f.Name, $sha, $t.Destino, @($t.Equipos).Count) |
+    Add-Content -Path (Join-Path $DirCopias "aprobaciones.log") -Encoding UTF8
 $res = @(Recorrer $lista $f.FullName $f.Name $t.Destino $sha "copia")
 $mal = @($res | Where-Object { -not $_.OK })
 Write-Host "`nTerminado: $($res.Count - $mal.Count) OK, $($mal.Count) con fallo." -ForegroundColor $(if ($mal) { "Yellow" } else { "Green" })
