@@ -5,8 +5,8 @@
  Se ejecuta en el BASTION, con sesion de Azure iniciada. Dos pasos:
 
  1. TEST (lo lanza el operador, sin pedir permiso a nadie)
-      .\Copia-Clientes.ps1 -Fichero C:\Envios\parche.exe -Destino C:\Advisorsy -Todos
-      .\Copia-Clientes.ps1 -Fichero C:\Envios\parche.exe -Destino C:\Advisorsy -Clientes C33441,C33345
+      .\Copia-Clientes.ps1 -Fichero C:\Envios\parche.exe -Destino C:\Soporte -Todos
+      .\Copia-Clientes.ps1 -Fichero C:\Envios\parche.exe -Destino C:\Soporte -Clientes C001,C002
     Entra en cada servidor, deja un fichero de prueba en el destino y lo
     comprueba. NO copia el fichero real. Al acabar da un CODIGO.
 
@@ -61,7 +61,7 @@ $Estado    = Join-Path $DirCopias "ultimo-test.json"
 # llamada, "@((az ... | ConvertFrom-Json))", se recorre elemento a elemento.
 Function Parar { param([string]$t) Write-Host "ERROR: $t" -ForegroundColor Red; exit 1 }
 
-# Codigo de aprobacion: huella de todo lo que Alvaro aprueba.
+# Codigo de aprobacion: huella de todo lo que se aprueba.
 Function Get-Codigo {
     param([string]$Sha, [string]$Nombre, [string]$Dest, [string[]]$Equipos, [string]$Marca)
     $texto = (@($Sha, $Nombre, $Dest.ToLower(), (($Equipos | Sort-Object) -join ","), $Marca) -join "|")
@@ -185,8 +185,8 @@ New-Item -ItemType Directory -Path $DirCopias -Force | Out-Null
 # ------------------------------------------------------------------
 if ($PSCmdlet.ParameterSetName -eq "Test") {
     if (-not (Test-Path $Fichero -PathType Leaf)) { Parar "No existe el fichero $Fichero" }
-    if ($Destino -notmatch '^[A-Za-z]:\\[^:*?"<>|'']*$') { Parar "Destino no valido. Ejemplo: C:\Advisorsy" }
-    if ([bool]$Todos -eq [bool]$Clientes) { Parar "Indica -Todos o -Clientes C33441,C33345 (una de las dos)." }
+    if ($Destino -notmatch '^[A-Za-z]:\\[^:*?"<>|'']*$') { Parar "Destino no valido. Ejemplo: C:\Soporte" }
+    if ([bool]$Todos -eq [bool]$Clientes) { Parar "Indica -Todos o -Clientes C001,C002 (una de las dos)." }
 
     $lista = @((az resource list --subscription $Op.SubscriptionId --resource-group $Op.ResourceGroup `
                --resource-type "Microsoft.HybridCompute/machines" `
@@ -217,7 +217,7 @@ if ($PSCmdlet.ParameterSetName -eq "Test") {
     @{ Fichero = $f.FullName; Destino = $Destino; Equipos = $bien; Marca = $marca; Fecha = (Get-Date -Format s) } |
         ConvertTo-Json | Set-Content $Estado -Encoding UTF8
 
-    Write-Host "`n----- Envia esto a un aprobador (Alvaro) -----" -ForegroundColor Cyan
+    Write-Host "`n----- Envia esto a un aprobador -----" -ForegroundColor Cyan
     Write-Host "Terminus: peticion de copia a clientes"
     Write-Host "  Pide      : $($script:Cuenta)"
     Write-Host "  Fichero   : $($f.Name)  ($([Math]::Round($f.Length / 1MB, 2)) MB)"
