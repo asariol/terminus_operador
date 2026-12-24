@@ -40,8 +40,6 @@ param(
     [Parameter(ParameterSetName = "Test")][switch]$Todos,
     [Parameter(ParameterSetName = "Test")][string[]]$Clientes,
     [Parameter(ParameterSetName = "Ejecutar", Mandatory)][switch]$Ejecutar,
-    [string]$GrupoAprobaciones = "rg-terminus-aprobaciones",
-    [string]$GrupoAprobadores  = "Aprobadores-Copias",
     [string]$MarcaBastion      = "C:\Terminus\bastion.txt",
     [int]   $EsperaMin         = 30,
     [int]   $EsperaLogMin      = 8       # el Activity Log puede tardar unos minutos en reflejar la aprobacion
@@ -49,12 +47,18 @@ param(
 
 $ErrorActionPreference = "Continue"
 . (Join-Path $PSScriptRoot "Comun.ps1")
+# Fijos a proposito (no son parametros): quien aprueba no lo elige quien pide.
+$GrupoAprobaciones = "rg-terminus-aprobaciones"
+$GrupoAprobadores  = "Aprobadores-Copias"
 $DirCopias = Join-Path $PSScriptRoot "copias"
 $Estado    = Join-Path $DirCopias "ultimo-test.json"
 
 # ------------------------------------------------------------------
 # BLOQUE 1 - Funciones
 # ------------------------------------------------------------------
+# OJO con "@(az ... | ConvertFrom-Json)": en PowerShell 5.1 ConvertFrom-Json
+# devuelve la lista entera como UN objeto. Con parentesis alrededor de la
+# llamada, "@((az ... | ConvertFrom-Json))", se recorre elemento a elemento.
 Function Parar { param([string]$t) Write-Host "ERROR: $t" -ForegroundColor Red; exit 1 }
 
 # Codigo de aprobacion: huella de todo lo que Alvaro aprueba.
@@ -143,9 +147,9 @@ Function Recorrer {
 # Devuelve @{ Cuenta; Fecha } o $null si el Activity Log aun no lo muestra.
 Function Get-EscrituraEtiqueta {
     param([datetime]$DesdeUtc)
-    $ev = @(az monitor activity-log list --subscription $Op.SubscriptionId --resource-group $GrupoAprobaciones `
+    $ev = @((az monitor activity-log list --subscription $Op.SubscriptionId --resource-group $GrupoAprobaciones `
             --start-time $DesdeUtc.ToString("yyyy-MM-ddTHH:mm:ssZ") --status Succeeded `
-            --query "[].{c:caller, t:eventTimestamp, o:operationName.value}" -o json 2>$null | ConvertFrom-Json)
+            --query "[].{c:caller, t:eventTimestamp, o:operationName.value}" -o json 2>$null | ConvertFrom-Json))
     $ev = @($ev | Where-Object { $_.c -and $_.o -match 'tags|resourceGroups/write' } | Sort-Object { [datetime]$_.t } -Descending)
     if ($ev.Count -eq 0) { return $null }
     return [pscustomobject]@{ Cuenta = [string]$ev[0].c; Fecha = [datetime]$ev[0].t }
@@ -184,9 +188,9 @@ if ($PSCmdlet.ParameterSetName -eq "Test") {
     if ($Destino -notmatch '^[A-Za-z]:\\[^:*?"<>|'']*$') { Parar "Destino no valido. Ejemplo: C:\Advisorsy" }
     if ([bool]$Todos -eq [bool]$Clientes) { Parar "Indica -Todos o -Clientes C33441,C33345 (una de las dos)." }
 
-    $lista = @(az resource list --subscription $Op.SubscriptionId --resource-group $Op.ResourceGroup `
+    $lista = @((az resource list --subscription $Op.SubscriptionId --resource-group $Op.ResourceGroup `
                --resource-type "Microsoft.HybridCompute/machines" `
-               --query "[].{Nombre:name, Codigo:tags.Codigo, Cliente:tags.Cliente, Usuario:tags.UsuarioTunel}" -o json | ConvertFrom-Json)
+               --query "[].{Nombre:name, Codigo:tags.Codigo, Cliente:tags.Cliente, Usuario:tags.UsuarioTunel}" -o json | ConvertFrom-Json))
     if ($Clientes) {
         foreach ($c in $Clientes) {
             if (-not ($lista | Where-Object { $_.Nombre -eq $c -or $_.Codigo -eq $c })) { Parar "No encuentro ningun servidor con codigo o nombre '$c'." }
@@ -266,9 +270,9 @@ while ($true) {
 Write-Host "Aprobado por $($script:Aprobador)." -ForegroundColor Green
 if ((Read-Host "Escribe COPIAR para enviar $($f.Name) a $(@($t.Equipos).Count) servidor(es)") -cne "COPIAR") { Write-Host "Cancelado. No se ha copiado nada."; exit 0 }
 
-$lista = @(az resource list --subscription $Op.SubscriptionId --resource-group $Op.ResourceGroup `
+$lista = @((az resource list --subscription $Op.SubscriptionId --resource-group $Op.ResourceGroup `
            --resource-type "Microsoft.HybridCompute/machines" `
-           --query "[].{Nombre:name, Usuario:tags.UsuarioTunel}" -o json | ConvertFrom-Json |
+           --query "[].{Nombre:name, Usuario:tags.UsuarioTunel}" -o json | ConvertFrom-Json) |
            Where-Object { @($t.Equipos) -contains $_.Nombre })
 if ($lista.Count -ne @($t.Equipos).Count) { Parar "Algun servidor del test ya no esta en Azure. Repite el test." }
 

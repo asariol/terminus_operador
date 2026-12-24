@@ -46,6 +46,14 @@ if (Test-Path $OpConfigLocal) {
     if ($OperadorLocal) { foreach ($k in $OperadorLocal.Keys) { $Op[$k] = $OperadorLocal[$k] } }
 }
 
+# Hay sesion de Azure? Con ErrorAction Stop, en PowerShell 5.1 un "2>$null"
+# convierte el aviso de az en error y corta el script: aqui se continua.
+Function Test-SesionAzure {
+    $ErrorActionPreference = "Continue"
+    az account show --subscription $Op.SubscriptionId --only-show-errors 1>$null 2>$null
+    return ($LASTEXITCODE -eq 0)
+}
+
 # Nombres que llegan de mRemoteNG o de etiquetas de Azure y acaban dentro
 # de una orden: solo caracteres seguros (evita inyeccion de comandos).
 Function Test-NombreSeguro { param([string]$Valor) return ($Valor -match '^[A-Za-z0-9._-]+$') }

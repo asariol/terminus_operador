@@ -34,15 +34,15 @@ Function Pedir { param([string]$Texto, [string]$Actual)
 
 try {
     if (-not $Op.KeyVault) { throw 'Falta KeyVault en Operador.config.local.ps1 (pedir la linea nueva al administrador).' }
-    az account show --subscription $Op.SubscriptionId --only-show-errors 1>$null 2>$null
-    if ($LASTEXITCODE -ne 0) { throw "No hay sesion de Azure. Ejecutar antes: az login --tenant $($Op.Tenant)" }
+    if (-not (Test-SesionAzure)) { throw "No hay sesion de Azure. Ejecutar antes: az login --tenant $($Op.Tenant)" }
 
     # --- datos del cliente ---
     $Maquina  = Pedir 'Nombre del equipo en Azure (Arc)' $Maquina
     if (-not (Test-NombreSeguro $Maquina)) { throw 'Nombre de equipo no valido (solo letras, numeros, . _ -).' }
     # Comprobar que existe en Arc: un nombre mal escrito dejaria un cliente que nunca conecta.
+    # (sin "2>$null": con ErrorAction Stop cortaria el script en PowerShell 5.1)
     $existe = @(az resource list --subscription $Op.SubscriptionId --resource-group $Op.ResourceGroup `
-                --resource-type 'Microsoft.HybridCompute/machines' --name $Maquina --query '[].name' -o tsv 2>$null)
+                --resource-type 'Microsoft.HybridCompute/machines' --name $Maquina --query '[].name' -o tsv --only-show-errors)
     if ($existe.Count -eq 0) { throw "El equipo '$Maquina' no existe en Azure Arc (grupo $($Op.ResourceGroup)). Revisar el nombre." }
 
     $Conexion = Pedir 'Nombre de la conexion (como se vera en mRemoteNG)' $Conexion

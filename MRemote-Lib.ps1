@@ -608,6 +608,7 @@ Function Save-DocumentoMrng {
 # ---------------------------------------------------------------------------------------------
 
 Function Get-KvToken {
+    $ErrorActionPreference = 'Continue'   # PS 5.1: con Stop, el "2>$null" cortaria el script
     $t = & az account get-access-token --resource https://vault.azure.net --query accessToken -o tsv 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $t) { throw 'No hay sesion de Azure valida (az login).' }
     return ([string]$t).Trim()
@@ -669,7 +670,8 @@ Function Set-ClienteKv {
     $json = ([ordered]@{ v = 1; conexion = $Cli.conexion; maquina = $Cli.maquina; puerto = [int]$Cli.puerto;
               usuario = $Cli.usuario; dominio = $Cli.dominio; clave = $Cli.clave } | ConvertTo-Json -Compress)
     $body = @{ value = $json; contentType = 'application/json'; tags = @{ terminus = 'cliente' } } | ConvertTo-Json -Compress
-    [void](Invoke-RestMethod -Uri "${url}?api-version=$($script:KvApi)" -Headers $h -Method Put -Body $body -ContentType 'application/json')
+    # charset explicito: sin el, PowerShell 5.1 envia ISO-8859-1 y rompe acentos, enes y euros.
+    [void](Invoke-RestMethod -Uri "${url}?api-version=$($script:KvApi)" -Headers $h -Method Put -Body $body -ContentType 'application/json; charset=utf-8')
     return $nombre
 }
 

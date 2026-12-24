@@ -76,5 +76,5 @@ Errores tipicos: *No hay sesion de Azure* (hacer `az login --tenant ...` con la 
 
 - La clave privada solo la puede leer el usuario de Windows del operador. Nunca va en este repositorio.
 - Para entrar hacen falta las dos cosas: la clave **y** una cuenta de la empresa con MFA dentro del grupo de operadores. Sacar a alguien del grupo le quita el acceso a todos los clientes.
-- En el servidor, la clave solo vale para conexiones que llegan por Arc y solo permite redirigir al RDP.
+- En el servidor, la clave solo vale para conexiones que llegan por Arc y el reenvio de puertos se limita al RDP. Permite tambien ejecutar comandos y copiar ficheros con el usuario del tunel, que es administrador.
 - Los nombres de equipo y usuario que llegan de mRemoteNG o de Azure se validan antes de usarlos en una orden.

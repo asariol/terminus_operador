@@ -29,8 +29,7 @@ $ErrorActionPreference = "Stop"
 # ------------------------------------------------------------------
 # BLOQUE 1 - Sesion de Azure
 # ------------------------------------------------------------------
-az account show --subscription $Op.SubscriptionId --only-show-errors 1>$null 2>$null
-if ($LASTEXITCODE -ne 0) {
+if (-not (Test-SesionAzure)) {
     Write-Host "No hay sesion de Azure. Iniciando sesion..." -ForegroundColor Yellow
     az login --tenant $Op.Tenant --only-show-errors 1>$null
     if ($LASTEXITCODE -ne 0) { throw "No se pudo iniciar sesion en Azure." }

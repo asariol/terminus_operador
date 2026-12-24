@@ -11,8 +11,11 @@ Scripts del PC de l'operador de suport per connectar per RDP a servidors de clie
 - A mRemoteNG, per client: Host `127.0.0.1`, port propi del client, usuari = nom de l'equip a Azure, eines externes `Terminus-Abrir` / `Terminus-Cerrar`.
 - Config local `Operador.config.local.ps1` (no es puja). Windows 10/11 + PowerShell 5.1.
 
-## Estat (17-12-2026)
-Estable; sense pendents anotats. Idioma de docs i missatges: castellà. Detalls a `README.md`.
+## Estat (24-12-2026)
+- A `main`: carpeta TERMINUS de mRemoteNG sincronitzada amb el catàleg (Key Vault), `Anadir-Cliente.ps1` i `Copia-Clientes.ps1` (test + aprovació a Azure).
+- **Pendent de provar en Windows real** (PowerShell 5.1, mRemoteNG i Azure). Fins ara, només amb simuladors.
+- Paranys de PowerShell 5.1 ja trobats: `@(... | ConvertFrom-Json)` no recorre la llista (cal un parèntesi més), `2>$null` amb `ErrorActionPreference = Stop` talla l'script, i `Invoke-RestMethod` necessita `charset=utf-8`.
+- Idioma de docs i missatges: castellà. Detalls a `README.md`.
 
 ## Normes de treball (Àlex)
 - Català, concís, sense farciment. Si fa una pregunta o un dubte, només respon: no toquis res fins que ho digui.
