@@ -169,8 +169,12 @@ if ($LASTEXITCODE -ne 0) {
                  Where-Object { $_ -match '^[A-Za-z0-9._-]+$' })
     if ($nombres.Count -gt 0) { Write-Host "  Ve $($nombres.Count) equipo(s): $($nombres -join ', ')" -ForegroundColor Green }
     else { Write-Host "  No ve equipos: revisar que esta en el grupo de operadores (puede tardar unos minutos)." -ForegroundColor Yellow }
+
+    # Primera sincronizacion: el operador queda con la carpeta TERMINUS ya hecha.
+    Write-Host "  Cargando los clientes en mRemoteNG..." -ForegroundColor Cyan
+    & (Join-Path $PSScriptRoot "Sincronizar-mRemote.ps1")
 }
 
 Write-Host "`nListo. Cada manana: az login --tenant $($Op.Tenant)" -ForegroundColor Cyan
-Write-Host "Conexion en mRemoteNG: Host 127.0.0.1, Puerto el del cliente, Campo de usuario = nombre del equipo en Azure," -ForegroundColor Cyan
-Write-Host "herramienta antes Terminus-Abrir, despues Terminus-Cerrar." -ForegroundColor Cyan
+Write-Host "Los clientes estan en mRemoteNG, carpeta TERMINUS (se actualiza sola con 'Terminus - Iniciar dia')." -ForegroundColor Cyan
+Write-Host "Si mRemoteNG estaba abierto, cerrarlo y lanzar 'Terminus - Iniciar dia'. Cliente nuevo: .\Anadir-Cliente.ps1" -ForegroundColor Cyan

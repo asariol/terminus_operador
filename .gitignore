@@ -5,3 +5,5 @@ Operador.config.local.ps1
 *_rsa
 # Logs
 *.log
+
+copias/
